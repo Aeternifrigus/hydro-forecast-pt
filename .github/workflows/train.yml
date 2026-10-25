@@ -1,0 +1,106 @@
+# The training worker. Runs every two weeks, after each upload that changes the
+# models, and on demand (Actions > Train > Run workflow). It needs no API keys.
+name: Train
+
+on:
+  schedule:
+    - cron: "17 5 * * 6" # Saturdays; the first job skips every other one
+  push:
+    branches: [main]
+    paths: ["src/**", "vendor/**", "retrain.py", "requirements.txt", ".github/workflows/train.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: train
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        run: |
+          week=$(( $(date +%s) / 604800 ))
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $(( week % 2 )) -ne 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  train:
+    needs: due
+    if: needs.due.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # saves the report and models
+      issues: write # reports problems
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Get the models and downloads of the last run
+        run: |
+          if gh release download models-latest --pattern state.tar.gz; then
+            tar -xzf state.tar.gz && rm state.tar.gz
+          else
+            echo "No earlier run; everything is downloaded and tested from the start."
+          fi
+
+      - run: python -m pytest -q tests
+
+      - name: Train
+        id: train
+        run: python -W ignore retrain.py --jobs 4
+
+      - name: Show the report
+        if: always()
+        run: cat monitoring/latest_report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Publish the models
+        if: steps.train.outcome == 'success'
+        run: |
+          tar -czf state.tar.gz models/current.joblib models/hourly.joblib data/raw data/processed
+          version=$(python retrain.py --list | awk '/deployed/ {print $1}')
+          tag="models-$version-${{ github.run_number }}"
+          gh release create "$tag" models/current.joblib models/hourly.joblib \
+            --title "Models $version" --notes-file monitoring/latest_report.md
+          gh release view models-latest > /dev/null 2>&1 ||
+            gh release create models-latest --prerelease --title "Latest models" --notes "Replaced by every training run."
+          gh release upload models-latest models/current.joblib models/hourly.joblib state.tar.gz --clobber
+
+      - name: Save the report, forecast log and new data
+        if: steps.train.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add monitoring data/history
+          git diff --cached --quiet || git commit -m "Training run $(date -u +%F)"
+          git pull --rebase --autostash
+          git push
+
+      - name: Open an issue if something is wrong
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ] || [ -s monitoring/alerts.txt ]; then
+            {
+              echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+              echo
+              [ "${{ job.status }}" = "success" ] || echo "The run failed. The previous models stay published."
+              [ "${{ steps.train.outcome }}" = "skipped" ] || cat monitoring/alerts.txt || true
+            } > issue.md
+            gh issue create --title "Training needs attention ($(date -u +%F))" --body-file issue.md
+          fi
