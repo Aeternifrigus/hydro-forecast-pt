@@ -92,14 +92,19 @@ def parse_plants(payload: dict) -> pd.Series:
         if name is None:
             continue
         values = []
+        hours = 0.0
         for period in instance["curveData"]["periodList"]:
+            duration = pd.Timedelta(period["resolution"]) / pd.Timedelta(hours=1)
             for point in period["pointMap"].values():
                 try:
-                    values.append(float(point[0]))
+                    value = float(point[0])
+                    if math.isfinite(value):
+                        values.append(value * duration)
+                        hours += duration
                 except (TypeError, ValueError, IndexError):
                     continue
-        if len(values) >= 20:
-            means[name] = sum(values) / len(values)
+        if hours >= 20:
+            means[name] = sum(values) / hours
     return pd.Series(means, dtype=float)
 
 

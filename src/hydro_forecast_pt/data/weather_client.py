@@ -43,12 +43,15 @@ class WeatherClient:
             return pd.read_parquet(path)
         days = self._download(basin, start, end).resample("D")
         daily = pd.DataFrame({
-            "precipitation_mm": days["precipitation"].sum(),
+            "precipitation_mm": days["precipitation"].sum(min_count=20),
             "temperature_c": days["temperature_2m"].mean(),
-            "snowfall_mm": days["snowfall"].sum() / 0.7,  # reported as cm of snow; 7 cm hold 10 mm of water
+            "snowfall_mm": days["snowfall"].sum(min_count=20) / 0.7,  # reported as cm of snow; 7 cm hold 10 mm of water
             "snow_depth_cm": days["snow_depth"].max() * 100,  # reported in m
             "solar_radiation_wm2": days["shortwave_radiation"].mean(),
         }).rename_axis("date")
+        expected = pd.date_range(start, end)
+        if not daily.index.equals(expected) or daily.iloc[:, :4].isna().any().any():
+            raise ValueError(f"Incomplete ERA5 observations for {basin}")
         daily.to_parquet(path)
         return daily
 

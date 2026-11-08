@@ -71,6 +71,11 @@ def build_weekly_dataset(end: str) -> pd.DataFrame:
     plants = update_plants(entsoe, pd.Timestamp(end))
     table = table.join(weekly_mean(plants[plants.index < end], 6)[list(ROR_PLANTS)].add_prefix("plant_"))
 
+    return attach_weather(table, end)
+
+
+def attach_weather(table, end, archive=HISTORY / "weather_forecasts.parquet"):
+    """Join ERA5, snow/runoff estimates and archived Open-Meteo forecasts."""
     weather = WeatherClient()
     old = pd.read_parquet(HISTORY / "weather_daily.parquet")
     last_day = pd.Timestamp(end) - pd.Timedelta(days=1)
@@ -80,4 +85,24 @@ def build_weekly_dataset(end: str) -> pd.DataFrame:
         balance = simulate(weekly["precipitation_mm"], weekly["temperature_c"], weekly["snowfall_mm"])
         weekly = weekly.join(balance.set_index(weekly.index))
         table = table.join(weekly[WEATHER_COLUMNS].add_prefix(f"{basin}_"))
-    return table.join(update_forecasts(table.index))
+    result = table.join(update_forecasts(table.index, archive))
+    for basin in RIVER_GAUGES:
+        fields = [f"{basin}_{c}" for c in [*WEATHER_COLUMNS, "forecast_rain", "forecast_temp"]]
+        recent = result[fields].tail(12)
+        if not np.isfinite(recent.iloc[-1]).all() or recent.isna().mean().max() > 0.1:
+            raise ValueError(f"Incomplete Open-Meteo data for {basin} through {result.index[-1]}")
+    return result
+
+
+def generation_observations(client, end, history):
+    national = client.weekly_hydro(RECENT_START, end)["hydro_run_of_river"]
+    plants = update_plants(client, end, history)
+    table = weekly_mean(plants.loc[plants.index < end, list(ROR_PLANTS)], 6).add_prefix("plant_")
+    table["ror_cf"] = capacity_factor(national)
+    table = table[["ror_cf", *[f"plant_{p}" for p in ROR_PLANTS]]]
+    latest = end - pd.Timedelta(days=1)
+    if table.empty or table.index[-1] != latest or not np.isfinite(table.iloc[-1]).all():
+        raise ValueError(f"Incomplete scraped generation for week ending {latest.date()}")
+    if not table.index.equals(pd.date_range(table.index[0], latest, freq="W-SUN")):
+        raise ValueError("Invalid weekly timeline")
+    return table

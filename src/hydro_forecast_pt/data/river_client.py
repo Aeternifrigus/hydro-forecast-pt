@@ -96,6 +96,10 @@ class RiverClient:
         daily.to_parquet(path)
         return daily
 
+    def upstream_daily(self, start, end) -> pd.DataFrame:
+        """Refresh daily means for all gauges, bypassing older hourly cache entries."""
+        return self._query(pd.Timestamp(start), pd.Timestamp(end), "1d", upstream=True)
+
     def fetch_hourly(self, start, end) -> pd.DataFrame:
         """Hourly mean discharge (UTC, labelled by start), rivers and upstream gauges."""
         start, end = pd.Timestamp(start), pd.Timestamp(end)
