@@ -128,3 +128,28 @@ def test_plants_are_parsed_and_merged(tmp_path):
     merged = update_plants(fake, pd.Timestamp("2026-04-10"), path)
     assert merged.index.is_unique and len(merged) == 99
     assert merged["amsteg"].iloc[0] == 1 and (merged["amsteg"].loc["2026-03-04":] == 2).all()
+
+
+def test_generation_only_forecaster(table):
+    generation = table[["ror_cf", *[c for c in table if c.startswith("plant_")]]]
+    issue = generation.index[180:181]
+    model = TargetForecaster.fit(generation, "ror_cf", issue[0])
+    predictions = model.predict(generation, issue)
+    assert np.isfinite(predictions["forecast"]).all()
+    assert set(predictions["horizon"]) == set(range(1, 7))
+    changed = generation.copy()
+    changed.iloc[181:] *= 10
+    pd.testing.assert_frame_equal(predictions, model.predict(changed, issue))
+
+
+def test_weather_generation_uses_only_archived_forecasts(table):
+    from hydro_forecast_pt.forecasting import build_features
+
+    inputs = table.drop(columns=[c for c in table if c.startswith("flow_")])
+    issue = inputs.index[160]
+    features = build_features(inputs, "ror_cf", issue)
+    assert features["aare_next_temp"].iloc[:50].isna().all()
+    assert features.loc[issue, "aare_next_temp"] == inputs.loc[issue, "aare_forecast_temp"]
+    inputs.loc[inputs.index > issue] *= 5
+    later = build_features(inputs, "ror_cf", issue)
+    pd.testing.assert_frame_equal(features.loc[:issue], later.loc[:issue])

@@ -9,6 +9,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from .data.operations import operational_features
 from .constants import ROR_PLANTS, RIVER_GAUGES
 from .models import create_model
 
@@ -76,6 +77,36 @@ def build_features(table: pd.DataFrame, target: str, cutoff: pd.Timestamp) -> pd
     else:
         rivers = [target.removeprefix("flow_")]
     out = pd.DataFrame(season(table.index), index=table.index, columns=["s1", "c1", "s2", "c2"])
+    if set(table.columns) == {"ror_cf", *(f"plant_{p}" for p in ROR_PLANTS)}:
+        # Generation-only training has no gauge or weather observations.
+        out["mean_4w"] = table[target].rolling(4, min_periods=2).mean()
+        out["lag_52w"] = table[target].shift(52)
+        return out
+    if "flow_rhine" not in table:
+        # Weather-enhanced generation path. Never backfill missing forecasts
+        # with next week's realised weather, including before the archive.
+        power = table[target]
+        for window in (4, 13):
+            rolling = power.rolling(window, min_periods=window // 2)
+            out[f"median_{window}w"] = rolling.median()
+            out[f"range_{window}w"] = rolling.max() - rolling.min()
+        out["lag_52w"] = power.shift(52)
+        out["national_change"] = table["ror_cf"].diff()
+        for r in rivers:
+            rain = table[f"{r}_precipitation_mm"]
+            temp = table[f"{r}_temperature_c"]
+            snow = table[f"{r}_bucket_snow_store"]
+            out[f"{r}_rain"] = np.log1p(rain)
+            out[f"{r}_rain_4w"] = np.log1p(rain.rolling(4).sum())
+            out[f"{r}_temp"] = temp
+            out[f"{r}_snow"] = snow
+            out[f"{r}_depth"] = table[f"{r}_snow_depth_cm"]
+            out[f"{r}_runoff"] = table[f"{r}_bucket_total_runoff"]
+            out[f"{r}_next_rain"] = np.log1p(table[f"{r}_forecast_rain"])
+            future_temp = table[f"{r}_forecast_temp"]
+            out[f"{r}_next_temp"] = future_temp
+            out[f"{r}_melt"] = np.minimum(snow, 21 * future_temp.clip(lower=0))
+        return out.join(operational_features(table, target))
     for r in rivers:
         flow = np.log(table[f"flow_{r}"]).ffill(limit=2)
         out[f"{r}_flow"] = flow
