@@ -1,13 +1,10 @@
-# The training worker. Runs every two weeks, after each upload that changes the
-# models, and on demand (Actions > Train > Run workflow). It needs no API keys.
 name: Train
-
 on:
   schedule:
-    - cron: "17 5 * * 6" # Saturdays; the first job skips every other one
+    - cron: "17 5 * * 6"
   push:
     branches: [main]
-    paths: ["src/**", "vendor/**", "retrain.py", "requirements.txt", ".github/workflows/train.yml"]
+    paths: ["src/**", "vendor/**", "data/history/**", "train_generation.py", "pyproject.toml", ".github/workflows/train.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -23,10 +20,18 @@ jobs:
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: check
         run: |
-          week=$(( $(date +%s) / 604800 ))
-          if [ "${{ github.event_name }}" = "schedule" ] && [ $(( week % 2 )) -ne 0 ]; then
+          if [[ ! -f vendor/aeternus/scraper/scraper.py ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Waiting for the separate Aeternus merge. No model was published." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          week=$(( $(date -u +%s) / 604800 ))
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ $((week % 2)) -ne 0 ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -36,71 +41,84 @@ jobs:
     needs: due
     if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     permissions:
-      contents: write # saves the report and models
-      issues: write # reports problems
+      contents: write
+      issues: write
     env:
-      GH_TOKEN: ${{ github.token }}
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
-      - uses: actions/setup-python@v7
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.15"
+          python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
-
-      - name: Get the models and downloads of the last run
-        run: |
-          if gh release download models-latest --pattern state.tar.gz; then
-            tar -xzf state.tar.gz && rm state.tar.gz
-          else
-            echo "No earlier run; everything is downloaded and tested from the start."
-          fi
-
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install ".[dev]"
       - run: python -m pytest -q tests
-
-      - name: Train
-        id: train
-        run: python -W ignore retrain.py --jobs 4
-
-      - name: Show the report
-        if: always()
-        run: cat monitoring/latest_report.md >> "$GITHUB_STEP_SUMMARY" || true
-
-      - name: Publish the models
-        if: steps.train.outcome == 'success'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data/raw/entsoe_generation
+            data/raw/river_flow
+          key: entsoe-${{ hashFiles('vendor/**', 'src/**/entsoe_client.py', 'data/history/plants_daily.parquet') }}-${{ github.run_id }}
+          restore-keys: |
+            entsoe-${{ hashFiles('vendor/**', 'src/**/entsoe_client.py', 'data/history/plants_daily.parquet') }}-
+      - name: Scrape, validate, backtest and fit
         run: |
-          tar -czf state.tar.gz models/current.joblib models/hourly.joblib data/raw data/processed
-          version=$(python retrain.py --list | awk '/deployed/ {print $1}')
-          tag="models-$version-${{ github.run_number }}"
-          gh release create "$tag" models/current.joblib models/hourly.joblib \
-            --title "Models $version" --notes-file monitoring/latest_report.md
-          gh release view models-latest > /dev/null 2>&1 ||
-            gh release create models-latest --prerelease --title "Latest models" --notes "Replaced by every training run."
-          gh release upload models-latest models/current.joblib models/hourly.joblib state.tar.gz --clobber
-
-      - name: Save the report, forecast log and new data
-        if: steps.train.outcome == 'success'
+          python -u train_generation.py
+          python -m pip freeze > models/generation/environment.txt
+          cat models/generation/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare neural candidates separately
+        id: neural
+        continue-on-error: true
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add monitoring data/history
-          git diff --cached --quiet || git commit -m "Training run $(date -u +%F)"
-          git pull --rebase --autostash
-          git push
-
-      - name: Open an issue if something is wrong
-        if: always()
+          python -m pip install "torch>=2.2" --index-url https://download.pytorch.org/whl/cpu
+          python -m pytest -q tests/test_neural.py
+          python -u -m hydro_forecast_pt.neural_suite models/generation/generation.csv models/generation/stacking.zip models/neural
+          python -m pip freeze > models/neural/environment.txt
+          python -m zipfile -c models/generation/neural.zip models/neural
+          echo '### Experimental neural comparison' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat models/neural/seed_averaged_summary.csv >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Report missing neural results
+        if: steps.neural.outcome == 'failure'
+        run: echo 'Neural comparison failed. See the training log. Primary models still evaluated independently.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Refit from scratch and evaluate frozen configuration weights
+        id: refit
+        if: steps.neural.outcome == 'success'
+        continue-on-error: true
         run: |
-          if [ "${{ job.status }}" != "success" ] || [ -s monitoring/alerts.txt ]; then
-            {
-              echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-              echo
-              [ "${{ job.status }}" = "success" ] || echo "The run failed. The previous models stay published."
-              [ "${{ steps.train.outcome }}" = "skipped" ] || cat monitoring/alerts.txt || true
-            } > issue.md
-            gh issue create --title "Training needs attention ($(date -u +%F))" --body-file issue.md
+          python -m pytest -q tests/test_refit.py
+          python -u -m hydro_forecast_pt.refit models/generation/generation.csv models/refit \
+            --reference models/neural/seed_averaged_predictions.csv
+          python -m zipfile -c models/generation/refit.zip models/refit
+          echo '### Experimental direct forecasts' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat models/refit/summary.csv >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Report failed refit
+        if: steps.refit.outcome == 'failure'
+        run: echo 'Direct model comparison failed. See the refit logs.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish generation model and evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ $(cat models/generation/status.txt) != Qualified ]]; then
+            flags+=(--prerelease)
           fi
+          gh release create "${flags[@]}" "generation-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" models/generation/* \
+            --target "$GITHUB_SHA" --title "Swiss generation $(date -u +%F)" \
+            --notes-file models/generation/report.md
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Training failed $(date -u +%F)" \
+            --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

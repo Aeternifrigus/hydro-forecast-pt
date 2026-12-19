@@ -1,0 +1,38 @@
+{
+  "test_start": "2025-11-01",
+  "test_end_exclusive": "2026-11-01",
+  "cases": 1560,
+  "seeds": [
+    413,
+    414,
+    415
+  ],
+  "configurations": {
+    "compact": [
+      24,
+      0.2,
+      260,
+      100,
+      "mae"
+    ],
+    "recent": [
+      48,
+      0.3,
+      78,
+      140,
+      "mae"
+    ],
+    "smooth": [
+      32,
+      0.15,
+      156,
+      120,
+      "huber"
+    ]
+  },
+  "change_points": -0.3206366536497917,
+  "block_interval_points": [
+    -1.938653464017009,
+    0.8842767881101835
+  ]
+}
