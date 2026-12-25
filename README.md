@@ -1,6 +1,6 @@
-# Swiss hydropower forecast
+# hydro-forecast-pt
 
-## Latest training experiment
+## Latest training experiment /Swiss Hydro project
 
 The [direct multi-horizon experiment](experiments/direct_weekly/README.md)
 refits three configurations from scratch and compares them with the retained
