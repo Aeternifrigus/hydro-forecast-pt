@@ -186,6 +186,11 @@ Licences and details are in [`data/history`](data/history/README.md). open-meteo
 The early history was reconstructed and its commit dates were assigned afterwards.
 Do not use them as evidence of when a forecast or result was produced.
 
+## Contributors
+
+- [Aeternifrigus](https://github.com/Aeternifrigus)
+- [ncr0z](https://github.com/ncr0z)
+
 ## Licence
 
 The code is under the [MIT License](LICENSE). Stored data keeps its own licences, listed in

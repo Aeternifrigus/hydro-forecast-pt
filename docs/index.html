@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How far ahead can you forecast a river's power? | hydro-forecast-pt</title>
-<meta name="author" content="Aeternifrigus">
+<meta name="author" content="Aeternifrigus and ncr0z">
 <meta name="description" content="Weekly forecasts of Swiss run-of-river hydropower, one to six weeks ahead, tested month by month on data the models had not seen.">
 <meta property="og:title" content="How far ahead can you forecast a river's power?">
 <meta property="og:description" content="Swiss run-of-river hydropower, one to six weeks ahead. What the models get right, where they fail, and why.">
@@ -107,7 +107,7 @@ footer p{max-width:60em}
 </head>
 <body>
 <nav aria-label="Sections"><div class="wrap">
-  <a class="brand" href="#top">hydro-forecast-pt<small>by Aeternifrigus</small></a>
+  <a class="brand" href="#top">hydro-forecast-pt<small>by Aeternifrigus and ncr0z</small></a>
   <a href="#problem">The problem</a><a href="#how">How it works</a><a href="#explore">Explore</a><a href="#score">Scores</a>
   <a href="#shutdown">Shutdowns</a><a href="#next">Next six weeks</a><a href="#limits">Limits</a>
   <a href="https://github.com/Aeternifrigus/hydro-forecast-pt">GitHub</a>
@@ -117,7 +117,7 @@ footer p{max-width:60em}
 <header class="wrap">
   <h1>How far ahead can you forecast a river's power?</h1>
   <p class="lead">Many Swiss power stations run on whatever water the river brings that week. This project forecasts their output one to six weeks ahead, then checks each forecast against what happened. Next week is often readable. A month out, much of the signal is gone.</p>
-  <p class="small">By <a href="https://aeternifrigus.xyz">Aeternifrigus</a>. Real measurements from Swiss plants, rivers and weather records.</p>
+  <p class="small">By <a href="https://aeternifrigus.xyz">Aeternifrigus</a> and <a href="https://github.com/ncr0z">ncr0z</a>. Real measurements from Swiss plants, rivers and weather records.</p>
   <div class="btns"><a class="btn p" href="#explore">Explore the forecasts</a><a class="btn" href="#score">See the scores</a></div>
   <div class="fig">
     <svg viewBox="0 0 1000 350" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A river runs from snowy mountains to a low dam with a powerhouse">
@@ -248,6 +248,7 @@ python train_generation.py</code></pre>
 
 <footer><div class="wrap">
   <p>Data: <a href="https://transparency.entsoe.eu/">ENTSO-E Transparency Platform</a>, FOEN gauges through <a href="https://api.existenz.ch/">api.existenz.ch</a>, <a href="https://doi.org/10.5281/zenodo.15025258">CAMELS-CH</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (both CC BY 4.0), and the Swiss Federal Office of Energy. Not affiliated with any of them or with the plant operators.</p>
+  <p>Contributors: <a href="https://aeternifrigus.xyz">Aeternifrigus</a> and <a href="https://github.com/ncr0z">ncr0z</a>.</p>
   <p>Numbers come from release <a id="release" href="https://github.com/Aeternifrigus/hydro-forecast-pt/releases">in the repository</a>. Code is under the MIT licence; the data keeps its own licences.</p>
 </div></footer>
 
@@ -306,7 +307,7 @@ function tested(id,k,n,extra){
     series:[{name:"Measured",color:"var(--ink)",pts:rows.map(r=>[r[0],r[1]*c])},{name:"Forecast",color:"var(--blue)",pts:rows.map(r=>[r[0],r[2]*c])}]},extra));
 }
 function drawLead(){
-  const host=$("c-lead"),w=Math.max(280,host.clientWidth),h=310,m={t:14,r:104,b:44,l:46},max=60;
+  const host=$("c-lead"),w=Math.max(280,host.clientWidth),h=310,m={t:14,r:104,b:44,l:46},max=Math.ceil(Math.max(...KEYS.flatMap(k=>T[k].by_lead))/20)*20;
   const X=i=>m.l+i/5*(w-m.l-m.r),Y=v=>h-m.b-v/max*(h-m.t-m.b);
   let s=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Average miss by weeks ahead for five targets">`;
   for(let v=0;v<=max;v+=20)s+=`<line x1="${m.l}" x2="${w-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
