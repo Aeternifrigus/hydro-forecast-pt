@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How far ahead can you forecast a river's power? | hydro-forecast-pt</title>
+<meta name="author" content="Aeternifrigus and ncr0z">
+<meta name="description" content="Weekly forecasts of Swiss run-of-river hydropower, one to six weeks ahead, tested month by month on data the models had not seen.">
+<meta property="og:title" content="How far ahead can you forecast a river's power?">
+<meta property="og:description" content="Swiss run-of-river hydropower, one to six weeks ahead. What the models get right, where they fail, and why.">
+<meta property="og:type" content="website">
+<style>
+:root{color-scheme:light dark;
+  --bg:#f5f9fb;--card:#fff;--ink:#14232e;--muted:#526472;--line:#d8e3ea;--grid:#e4ecf1;
+  --blue:#1f6fb2;--blue-l:#e2eff9;--orange:#c9481c;--orange-l:#fdebe3;--grey:#8496a3;--grey-l:#e9eff3;
+  --sky1:#d5eaf6;--sky2:#f3f8f6;--far:#b4ccd9;--mid:#8badb9;--near:#5d8a78;--bank:#47705f;--snow:#fff;--water:#3d93cf;--water2:#2473ae;--wall:#dfe5e8;--wall2:#b3bfc6;--roof:#8c4a35;
+  --shadow:0 1px 2px rgba(15,40,60,.06),0 8px 24px rgba(15,40,60,.06)}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0d161e;--card:#14202b;--ink:#e7eff4;--muted:#9db0bd;--line:#263846;--grid:#22323f;
+  --blue:#4f9be0;--blue-l:#142c42;--orange:#e8794a;--orange-l:#3a2016;--grey:#7b8f9d;--grey-l:#1d2c38;
+  --sky1:#0f2233;--sky2:#1b3242;--far:#27414f;--mid:#22383f;--near:#1e3b34;--bank:#182f29;--snow:#c3d5de;--water:#2a6ea3;--water2:#1c527e;--wall:#74848e;--wall2:#56656e;--roof:#6d3b2b;--shadow:none}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+nav{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;height:54px;overflow-x:auto;white-space:nowrap}
+nav a{flex:none;color:var(--muted);text-decoration:none;font-size:14px;padding:10px 0}
+nav a:hover{color:var(--blue)}
+nav .brand{font-weight:700;font-size:16px;color:var(--ink);margin-right:auto}
+nav small{font-weight:400;font-size:13px;color:var(--muted);margin-left:6px}
+h1{font-size:clamp(32px,5.4vw,54px);line-height:1.1;margin:0 0 .35em;letter-spacing:-.02em;max-width:17em;text-wrap:balance}
+h2{font-size:clamp(24px,3.4vw,32px);line-height:1.2;margin:0 0 .45em;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:18px;line-height:1.3;margin:0 0 .3em}
+p{margin:.6em 0;max-width:46em}
+.lead{font-size:19px;color:var(--muted)}
+.small{font-size:14px;color:var(--muted)}
+header.wrap{padding-top:44px}
+section{padding:64px 0 0}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}
+.btn{padding:10px 18px;border-radius:10px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--blue)}
+.btn.p{background:#1f6fb2;border-color:#1f6fb2;color:#fff}
+.fig{position:relative;margin-top:26px;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.fig svg{display:block;width:100%;height:clamp(250px,34vw,350px)}
+.pin{position:absolute;font-size:13px;font-weight:600;line-height:1.3;padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.pin i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--blue)}
+.pin.o i{background:var(--orange)}
+.flowline{stroke-dasharray:26 34;animation:flow 2.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-60}}
+.spin{animation:spin 5s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stats,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin-top:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
+.card p:last-child{margin-bottom:0}
+.stats b{display:block;font-size:34px;line-height:1.15;letter-spacing:-.02em}
+.stats span{font-size:15px;color:var(--muted)}
+.panel{margin-top:20px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px;border-radius:999px;font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#1f6fb2;color:#fff;border-color:#1f6fb2}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.lead-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:18px 0 6px}
+.lead-row label{font-weight:600}
+input[type=range]{flex:1 1 220px;max-width:380px;height:44px;accent-color:var(--blue)}
+.key{display:flex;gap:6px 20px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin:10px 0 4px}
+.key i{display:inline-block;width:20px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+.key i.box{height:12px;width:12px;border-radius:3px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+svg text{font-family:inherit;font-size:13px;fill:var(--muted)}
+svg text.s{fill:var(--ink);font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:7px 10px;border-radius:8px;white-space:pre;z-index:3}
+.note{border-left:4px solid var(--orange);background:var(--orange-l);padding:14px 18px;border-radius:0 12px 12px 0;margin:20px 0 0}
+.note.b{border-color:var(--blue);background:var(--blue-l)}
+.note p{margin:0}
+.steps{counter-reset:s;list-style:none;padding:0;margin:24px 0 0}
+.steps li{position:relative;padding:0 0 22px 52px;border-left:2px solid var(--line);margin-left:16px}
+.steps li:last-child{border-color:transparent;padding-bottom:0}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:-17px;top:-3px;width:32px;height:32px;border-radius:50%;background:#1f6fb2;color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+.steps p{margin:0}
+.bars{display:grid;gap:14px;margin-top:20px}
+.bar{display:grid;grid-template-columns:170px 1fr;gap:6px 16px;align-items:center;font-size:15px}
+.bar b{font-weight:600}
+.track{position:relative;height:26px}
+.track i{position:absolute;top:0;bottom:0;border-radius:4px}
+.track u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--muted)}
+.track span{position:absolute;top:1px;font-size:14px;font-weight:600;white-space:nowrap}
+@media(max-width:600px){.bar{grid-template-columns:1fr}.pin.wide{display:none}}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:14px}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.heat{min-width:760px;border-collapse:separate;border-spacing:2px;font-size:14px}
+.heat th,.heat td{border:0;padding:8px 4px}
+.heat td{text-align:center;border-radius:4px;font-variant-numeric:tabular-nums}
+.heat th+th{text-align:center}
+.h1{background:#dcebf7;color:#14232e}.h2{background:#a9cfec;color:#14232e}.h3{background:#67a5d6;color:#14232e}.h4{background:#1f6fb2;color:#fff}.h5{background:#0f3f6b;color:#fff}.h0{background:var(--orange);color:#fff}
+pre{overflow-x:auto;background:var(--grey-l);border-radius:12px;padding:16px;font-size:14px;line-height:1.6;margin:16px 0 0}
+code{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.92em}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--blue)}
+footer{margin-top:72px;padding:28px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer p{max-width:60em}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="wrap">
+  <a class="brand" href="#top">hydro-forecast-pt<small>by Aeternifrigus and ncr0z</small></a>
+  <a href="#problem">The problem</a><a href="#how">How it works</a><a href="#explore">Explore</a><a href="#score">Scores</a>
+  <a href="#shutdown">Shutdowns</a><a href="#next">Next six weeks</a><a href="#limits">Limits</a>
+  <a href="https://github.com/Aeternifrigus/hydro-forecast-pt">GitHub</a>
+</div></nav>
+
+<main id="top">
+<header class="wrap">
+  <h1>How far ahead can you forecast a river's power?</h1>
+  <p class="lead">Many Swiss power stations run on whatever water the river brings that week. This project forecasts their output one to six weeks ahead, then checks each forecast against what happened. Next week is often readable. A month out, much of the signal is gone.</p>
+  <p class="small">By <a href="https://aeternifrigus.xyz">Aeternifrigus</a> and <a href="https://github.com/ncr0z">ncr0z</a>. Real measurements from Swiss plants, rivers and weather records.</p>
+  <div class="btns"><a class="btn p" href="#explore">Explore the forecasts</a><a class="btn" href="#score">See the scores</a></div>
+  <div class="fig">
+    <svg viewBox="0 0 1000 350" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A river runs from snowy mountains to a low dam with a powerhouse">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
+      <linearGradient id="wat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--water)"/><stop offset="1" stop-color="var(--water2)"/></linearGradient></defs>
+      <rect width="1000" height="350" fill="url(#sky)"/>
+      <path d="M0 210 L90 130 L150 165 L260 60 L330 125 L400 85 L520 190 L640 110 L720 160 L830 80 L920 150 L1000 115 V350 H0Z" fill="var(--far)"/>
+      <path d="M260 60 L330 125 L306 121 L288 134 L268 112 L244 130 L212 106Z M830 80 L877 116 L856 114 L838 128 L818 108 L795 105Z M400 85 L436 116 L414 113 L398 122 L375 101Z" fill="var(--snow)"/>
+      <path d="M0 240 C120 190 210 215 320 185 S520 205 610 190 S820 170 1000 205 V350 H0Z" fill="var(--mid)"/>
+      <path d="M0 262 C170 225 300 250 430 236 S760 214 1000 240 V350 H0Z" fill="var(--near)"/>
+      <path d="M300 238 C345 246 300 256 250 262 C150 274 70 276 0 280 V350 H1000 V312 H640 V270 C520 268 420 262 405 252 C392 244 350 240 318 237Z" fill="url(#wat)"/>
+      <g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"><path class="flowline" d="M310 262 C420 274 520 282 632 284"/><path class="flowline" d="M150 290 C320 292 480 300 632 302"/><path class="flowline" d="M40 318 C260 312 460 322 632 322"/><path class="flowline" d="M752 328 H1000"/><path class="flowline" d="M752 340 H1000"/></g>
+      <path d="M760 312 H1000 V262 C900 256 820 262 760 268Z" fill="var(--bank)"/>
+      <g><rect x="628" y="258" width="132" height="92" fill="var(--wall)"/><path d="M724 258 H760 V350 H724Z" fill="var(--wall2)"/>
+      <rect x="640" y="206" width="104" height="54" fill="var(--wall)"/><path d="M716 206 H744 V260 H716Z" fill="var(--wall2)"/><path d="M630 208 L648 184 H736 L754 208Z" fill="var(--roof)"/>
+      <g fill="var(--water2)"><rect x="652" y="220" width="14" height="20" rx="2"/><rect x="675" y="220" width="14" height="20" rx="2"/><rect x="698" y="220" width="14" height="20" rx="2"/></g>
+      <circle cx="676" cy="304" r="28" fill="var(--water2)"/><g class="spin"><circle cx="676" cy="304" r="24" fill="none"/><path d="M676 304 L668 281 Q682 280 676 304 M676 304 L699 296 Q700 311 676 304 M676 304 L684 327 Q670 328 676 304 M676 304 L653 312 Q652 297 676 304" fill="var(--wall)"/></g><circle cx="676" cy="304" r="5" fill="var(--wall)"/></g>
+      <g stroke="var(--muted)" stroke-width="2" fill="none"><path d="M850 262 V170 M832 186 H868 M838 202 H862 M744 214 Q800 214 834 188 M866 188 Q930 214 1000 196"/></g>
+    </svg>
+    <span class="pin" style="left:21%;top:8%"><i></i>Snow and temperature</span>
+    <span class="pin wide" style="left:5%;bottom:28%"><i></i>River gauges upstream</span>
+    <span class="pin o" style="right:14%;bottom:8%"><i></i>Output to forecast</span>
+  </div>
+  <div class="stats" id="stats"></div>
+  <noscript><p class="note">The charts need JavaScript. The text reads without it, and the numbers are in the repository.</p></noscript>
+</header>
+
+<div class="wrap">
+<section id="problem">
+  <h2>These plants can't save water for later</h2>
+  <p class="lead">A reservoir plant can hold water back until it is needed. A run-of-river plant can't, so its output follows the river, up to what its turbines can take.</p>
+  <div class="grid">
+    <div class="card"><h3>What moves it</h3><p>Rain, melting snow and temperature in the mountains. The effect can arrive days or weeks later.</p></div>
+    <div class="card"><h3>What gets forecast</h3><p>Four plants that report individually, Amsteg, Lötschen, Rheinfelden and Laufenburg, plus the national total as a share of capacity.</p></div>
+    <div class="card"><h3>What makes it hard</h3><p>Weather is hard to predict beyond a week or so. A plant can also stop for reasons no river gauge will show.</p></div>
+  </div>
+</section>
+
+<section id="how">
+  <h2>Every forecast is tested as if it were the past</h2>
+  <ol class="steps">
+    <li><h3>Collect the measurements</h3><p>Plant output from ENTSO-E, river flow from Swiss federal gauges, reservoir levels from the Swiss energy office, and weather from Open-Meteo.</p></li>
+    <li><h3>Use only what was known at the time</h3><p>Forecasts made on a Sunday use the weather forecast issued then, not the weather that followed.</p></li>
+    <li><h3>Train several kinds of model</h3><p>Ridge regression, random forest, LightGBM and simple rules such as "same as this week". The three with the lowest past error are combined for each plant and week.</p></li>
+    <li><h3>Move forward one month at a time</h3><p>Train on everything before the month, forecast it, score it and repeat for twelve months.</p></li>
+    <li><h3>Publish the result either way</h3><p>A release counts as qualified only if it meets a strict error target. Otherwise it is marked experimental, as the one shown here is.</p></li>
+  </ol>
+</section>
+
+<section id="explore">
+  <h2>Pick a plant, then look further ahead</h2>
+  <p>One line is what the plant produced. The blue line is what the model said beforehand. Move the slider to see the forecast drift as the gap grows.</p>
+  <div class="card panel">
+    <div class="tabs" id="tabs" role="group" aria-label="Plant"></div>
+    <div class="lead-row"><label for="lead">Forecast made <span id="lead-text">1 week</span> earlier</label><input id="lead" type="range" min="1" max="6" value="1" step="1"></div>
+    <div class="key"><span><i style="background:var(--ink)"></i>Measured</span><span><i style="background:var(--blue)"></i>Forecast</span></div>
+    <div class="chart" id="c-test"></div>
+    <p id="test-text" aria-live="polite"></p>
+  </div>
+  <h3 style="margin-top:36px">Error grows with distance, but not everywhere</h3>
+  <p>Average miss as a share of average output. The selected plant is in blue.</p>
+  <div class="card panel"><div class="chart" id="c-lead"></div>
+    <details><summary>Show these numbers as a table</summary><div class="scroll"><table class="num" id="t-lead"></table></div></details></div>
+</section>
+
+<section id="score">
+  <h2>The real rival is the calendar</h2>
+  <p>Snow melts every spring, so the seasonal average is already a decent guess. This shows how the models compare with that guess on squared error, a score that punishes big misses hardest.</p>
+  <div class="card panel"><div class="bars" id="c-skill"></div>
+  <p class="small" style="margin-top:18px">Squared error against the seasonal average. From the project's full pipeline, which also uses river flow history. Test months December 2025 to November 2026, 306 forecasts per row.</p></div>
+
+  <h3 style="margin-top:40px">No month has reached the 10% target</h3>
+  <p>To qualify, every plant must miss by less than 10% in every month. Each cell shows the average miss in percent for one month. Darker is worse, and a qualifying cell would be orange.</p>
+  <div class="card panel"><div class="scroll" tabindex="0" role="region" aria-label="Monthly error by plant"><table class="heat" id="t-heat"></table></div>
+  <p class="small">The largest values come from months with very low output, where a modest miss is a big percentage.</p></div>
+  <div class="note b"><p id="gain-text"></p></div>
+
+  <h3 style="margin-top:40px">Neural networks helped only a little</h3>
+  <p>A separate experiment compared neural networks with simpler methods on the same number of forecasts. Shorter bars are better.</p>
+  <div class="card panel"><div class="bars" id="c-models"></div>
+  <p class="small" style="margin-top:18px">Average error over the five targets, November 2025 to October 2026. The small neural network was picked after seeing these results, so its lead still has to be confirmed on new data.</p></div>
+</section>
+
+<section id="shutdown">
+  <h2>Laufenburg went to zero for seven weeks</h2>
+  <p>In spring 2026 the plant reported no output at all from late April to early June. Forecasts made four weeks earlier kept expecting power.</p>
+  <div class="card panel"><div class="key"><span><i style="background:var(--ink)"></i>Measured</span><span><i style="background:var(--blue)"></i>Forecast made 4 weeks earlier</span><span><i class="box" style="background:var(--orange-l)"></i>Zero output</span></div><div class="chart" id="c-stop"></div></div>
+  <div class="note"><p><b>The cause is unknown.</b> It could be maintenance, a fault or a reporting gap. The project looks for official outage notices, but had no verified ones for this run. Reliable notices may help more here than another model.</p></div>
+</section>
+
+<section id="next">
+  <h2>What the model expects next</h2>
+  <p>Forecasts issued on <span id="issued"></span> for the six weeks that follow. This is a snapshot of one release and doesn't update by itself.</p>
+  <div class="card panel">
+    <div class="tabs" id="tabs2" role="group" aria-label="Plant"></div>
+    <div class="key"><span><i style="background:var(--ink)"></i>Measured</span><span><i style="background:var(--blue)"></i>Forecast</span><span><i class="box" style="background:var(--blue);opacity:.25"></i>80% range</span></div>
+    <div class="chart" id="c-next"></div>
+    <p id="next-text" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>What this does and doesn't show</h2>
+  <div class="grid">
+    <div class="card"><h3>It shows</h3><p>Forecasts for national output and for Amsteg clearly beat the seasonal average. Accuracy is best a week ahead.</p></div>
+    <div class="card"><h3>It doesn't show</h3><p>That the forecasts are ready to run a business on. The release shown here is experimental and missed its own target.</p></div>
+    <div class="card"><h3>Still open</h3><p>The same test year has been studied several times, so only new forecasts can settle which model is best.</p></div>
+  </div>
+  <ul class="small" style="padding-left:20px;margin-top:22px">
+    <li>The 80% ranges were set using the same year they are judged on, so they may be too narrow.</li>
+    <li>Tests use today's revised measurements and assume they were available straight away.</li>
+    <li>National reporting widened in January 2025, so earlier and later figures are scaled separately.</li>
+    <li>The early commit dates in the repository were assigned afterwards. Don't read them as proof of when a result was made.</li>
+  </ul>
+</section>
+
+<section id="run">
+  <h2>Run it yourself</h2>
+  <p>You need Python 3.12. Training downloads fresh data and can take a while.</p>
+<pre><code>git clone https://github.com/Aeternifrigus/hydro-forecast-pt
+cd hydro-forecast-pt
+python -m pip install ".[dev]"
+python -m pytest -q tests
+python train_generation.py</code></pre>
+</section>
+</div>
+</main>
+
+<footer><div class="wrap">
+  <p>Data: <a href="https://transparency.entsoe.eu/">ENTSO-E Transparency Platform</a>, FOEN gauges through <a href="https://api.existenz.ch/">api.existenz.ch</a>, <a href="https://doi.org/10.5281/zenodo.15025258">CAMELS-CH</a> and <a href="https://open-meteo.com/">Open-Meteo</a> (both CC BY 4.0), and the Swiss Federal Office of Energy. Not affiliated with any of them or with the plant operators.</p>
+  <p>Contributors: <a href="https://aeternifrigus.xyz">Aeternifrigus</a> and <a href="https://github.com/ncr0z">ncr0z</a>.</p>
+  <p>Numbers come from release <a id="release" href="https://github.com/Aeternifrigus/hydro-forecast-pt/releases">in the repository</a>. Code is under the MIT licence; the data keeps its own licences.</p>
+</div></footer>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+const D=window.SITE_DATA,$=id=>document.getElementById(id);
+if(!D){$("stats").innerHTML="<p class='note'>The data file did not load, so the charts are missing.</p>";return}
+const NAMES={ror_cf:"Switzerland",plant_amsteg:"Amsteg",plant_loetschen:"Lötschen",plant_rheinfelden:"Rheinfelden",plant_laufenburg:"Laufenburg"};
+const KEYS=Object.keys(NAMES),T=D.targets,national=k=>k==="ror_cf";
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const time=s=>Date.parse(s+"T00:00:00Z"),day=s=>+s.slice(8)+" "+MON[s.slice(5,7)-1]+" "+s.slice(0,4);
+const scale=k=>national(k)?100:1,fmt=(k,v)=>national(k)?(v*100).toFixed(1)+"%":v.toFixed(1)+" MW";
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+let plant="ror_cf",lead=1;
+
+$("stats").innerHTML=[
+  [T.ror_cf.by_lead[0].toFixed(0)+"%","average miss for national output, one week ahead"],
+  [mean(KEYS.map(k=>T[k].by_lead[0])).toFixed(0)+"% to "+mean(KEYS.map(k=>T[k].by_lead[5])).toFixed(0)+"%","average miss over all five targets, from one week to six weeks ahead"],
+  [D.checks_passed+" of "+D.checks,"monthly checks met the project's 10% error target"]
+].map(([b,s])=>`<div class="card"><b>${b}</b><span>${s}</span></div>`).join("");
+
+/* Time-series chart: series are {pts:[[date,value]],color}, with optional band and shaded weeks. */
+function series(id,o){
+  const host=$(id),w=Math.max(280,host.clientWidth),h=w<520?250:320,m={t:14,r:12,b:30,l:52};
+  const all=o.series.flatMap(s=>s.pts),ts=all.map(p=>time(p[0])),x0=Math.min(...ts),x1=Math.max(...ts);
+  const top=Math.max(...all.map(p=>p[1]),...(o.band||[]).map(b=>b[2]))*1.06;
+  const step=[5,10,20,25,50].find(s=>top/s<=6)||50,max=Math.ceil(top/step)*step;
+  const X=t=>m.l+(t-x0)/(x1-x0)*(w-m.l-m.r),Y=v=>h-m.b-v/max*(h-m.t-m.b);
+  let s=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="${o.label}">`;
+  (o.shade||[]).forEach(([a,b])=>{s+=`<rect x="${X(time(a))}" y="${m.t}" width="${X(time(b))-X(time(a))}" height="${h-m.t-m.b}" fill="var(--orange-l)"/>`});
+  for(let v=0;v<=max;v+=step)s+=`<line x1="${m.l}" x2="${w-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}${o.unit==="%"?"%":""}</text>`;
+  if(o.unit!=="%")s+=`<text x="${m.l+4}" y="${m.t+2}">MW</text>`;
+  const d=new Date(x0),ticks=[];d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);
+  for(;d<=x1;d.setUTCMonth(d.getUTCMonth()+1))ticks.push(new Date(d));
+  const every=Math.ceil(ticks.length/((w-m.l)/64));
+  ticks.forEach((t,i)=>{if(i%every===0&&X(+t)<w-16)s+=`<text x="${X(+t)}" y="${h-8}" text-anchor="middle">${MON[t.getUTCMonth()]}</text>`});
+  if(o.band)s+=`<path d="M${o.band.map(b=>X(time(b[0]))+" "+Y(b[2])).join("L")}L${[...o.band].reverse().map(b=>X(time(b[0]))+" "+Y(b[1])).join("L")}Z" fill="var(--blue)" opacity=".2"/>`;
+  o.series.forEach(q=>{s+=`<path d="M${q.pts.map(p=>X(time(p[0])).toFixed(1)+" "+Y(p[1]).toFixed(1)).join("L")}" fill="none" stroke="${q.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`});
+  host.innerHTML=s+`<line class="cur" y1="${m.t}" y2="${h-m.b}" stroke="var(--muted)" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  const svg=host.firstChild,cur=svg.querySelector(".cur"),tip=host.lastChild,dates=[...new Set(all.map(p=>p[0]))].sort();
+  const hide=()=>{tip.hidden=true;cur.setAttribute("visibility","hidden")};
+  svg.onpointermove=e=>{
+    const px=e.clientX-svg.getBoundingClientRect().left,at=dates.reduce((a,b)=>Math.abs(X(time(b))-px)<Math.abs(X(time(a))-px)?b:a),cx=X(time(at));
+    const rows=o.series.map(q=>[q.name,q.pts.find(p=>p[0]===at)]).filter(r=>r[1]).map(r=>r[0]+" "+r[1][1].toFixed(1)+(o.unit==="%"?"%":" MW"));
+    const b=(o.band||[]).find(b=>b[0]===at&&b[1]!==b[2]);if(b)rows.push("Range "+b[1].toFixed(1)+" to "+b[2].toFixed(1));
+    cur.setAttribute("x1",cx);cur.setAttribute("x2",cx);cur.setAttribute("visibility","visible");
+    tip.textContent="Week to "+day(at)+"\n"+rows.join("\n");tip.hidden=false;
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,cx<w/2?cx+12:cx-tip.offsetWidth-12))+"px";tip.style.top="16px"};
+  svg.onpointerleave=hide;svg.onpointercancel=hide;
+}
+function tested(id,k,n,extra){
+  const c=scale(k),rows=T[k].test[n];
+  series(id,Object.assign({unit:national(k)?"%":"MW",label:`${NAMES[k]}, measured output and forecast made ${n} weeks earlier`,
+    series:[{name:"Measured",color:"var(--ink)",pts:rows.map(r=>[r[0],r[1]*c])},{name:"Forecast",color:"var(--blue)",pts:rows.map(r=>[r[0],r[2]*c])}]},extra));
+}
+function drawLead(){
+  const host=$("c-lead"),w=Math.max(280,host.clientWidth),h=310,m={t:14,r:104,b:44,l:46},max=Math.ceil(Math.max(...KEYS.flatMap(k=>T[k].by_lead))/20)*20;
+  const X=i=>m.l+i/5*(w-m.l-m.r),Y=v=>h-m.b-v/max*(h-m.t-m.b);
+  let s=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Average miss by weeks ahead for five targets">`;
+  for(let v=0;v<=max;v+=20)s+=`<line x1="${m.l}" x2="${w-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
+  for(let i=0;i<6;i++)s+=`<text x="${X(i)}" y="${h-24}" text-anchor="middle">${i+1}</text>`;
+  s+=`<text x="${(m.l+w-m.r)/2}" y="${h-4}" text-anchor="middle">Weeks ahead</text>`;
+  const ends=KEYS.map(k=>[k,Y(T[k].by_lead[5])]).sort((a,b)=>a[1]-b[1]);
+  for(let n=0;n<20;n++)for(let i=1;i<ends.length;i++){const gap=17-(ends[i][1]-ends[i-1][1]);if(gap>0){ends[i-1][1]-=gap/2;ends[i][1]+=gap/2}}
+  [...KEYS].sort((a,b)=>(a===plant)-(b===plant)).forEach(k=>{const on=k===plant,c=on?"var(--blue)":"var(--grey)";
+    s+=`<path d="M${T[k].by_lead.map((v,i)=>X(i)+" "+Y(v)).join("L")}" fill="none" stroke="${c}" stroke-width="${on?3:1.8}" stroke-linejoin="round"/>`;
+    T[k].by_lead.forEach((v,i)=>{s+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${on?5:3.5}" fill="${c}" stroke="var(--card)" stroke-width="1.5"><title>${NAMES[k]}, ${i+1} ahead: ${v.toFixed(1)}%</title></circle>`});
+    s+=`<text x="${w-m.r+12}" y="${ends.find(e=>e[0]===k)[1]+4}" class="${on?"s":""}">${NAMES[k]}</text>`});
+  host.innerHTML=s+"</svg>";
+}
+function drawNext(){
+  const c=scale(plant),r=T[plant].recent.map(p=>[p[0],p[1]*c]),a=T[plant].ahead.map(p=>[p[0],...p.slice(1).map(v=>v*c)]),last=r[r.length-1];
+  series("c-next",{unit:national(plant)?"%":"MW",label:NAMES[plant]+", recent output and forecast for the next six weeks",
+    series:[{name:"Forecast",color:"var(--blue)",pts:[last,...a.map(p=>[p[0],p[1]])]},{name:"Measured",color:"var(--ink)",pts:r}],
+    band:[[last[0],last[1],last[1]],...a.map(p=>[p[0],p[2],p[3]])]});
+  const f=T[plant].ahead,z=f[f.length-1];
+  $("next-text").textContent=`${NAMES[plant]}: ${fmt(plant,f[0][1])} expected in the week to ${day(f[0][0])}, and ${fmt(plant,z[1])} in the week to ${day(z[0])}, when the range runs from ${fmt(plant,z[2])} to ${fmt(plant,z[3])}.`;
+}
+const zero=T.plant_laufenburg.test[4].filter(r=>r[1]===0).map(r=>r[0]);
+function draw(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===plant));
+  $("lead-text").textContent=lead+(lead===1?" week":" weeks");
+  tested("c-test",plant,lead);
+  $("test-text").innerHTML=`<b>${NAMES[plant]}, ${lead} ${lead===1?"week":"weeks"} ahead:</b> the forecast missed by ${T[plant].by_lead[lead-1].toFixed(0)}% of average output.${national(plant)?" The scale is the share of national run-of-river capacity in use.":""}`;
+  drawLead();drawNext();
+  tested("c-stop","plant_laufenburg",4,{shade:[[zero[0],zero[zero.length-1]]]});
+}
+["tabs","tabs2"].forEach(id=>{
+  $(id).innerHTML=KEYS.map(k=>`<button type="button" data-k="${k}">${NAMES[k]}</button>`).join("");
+  $(id).onclick=e=>{const b=e.target.closest("button");if(b){plant=b.dataset.k;draw()}}});
+$("lead").oninput=e=>{lead=+e.target.value;draw()};
+$("lead").value=1;
+
+$("t-lead").innerHTML="<thead><tr><th>Weeks ahead</th>"+[1,2,3,4,5,6].map(n=>`<th>${n}</th>`).join("")+"</tr></thead><tbody>"+KEYS.map(k=>`<tr><td>${NAMES[k]}</td>${T[k].by_lead.map(v=>`<td>${v.toFixed(0)}%</td>`).join("")}</tr>`).join("")+"</tbody>";
+
+/* Bars against the seasonal average share one scale from -20% to +80%. */
+$("c-skill").innerHTML=[...KEYS].sort((a,b)=>T[b].skill-T[a].skill).map(k=>{
+  const v=T[k].skill*100,z=20,p=Math.abs(v),up=v>=0;
+  return `<div class="bar"><b>${NAMES[k]}</b><div class="track"><i style="left:${up?z:z-p}%;width:${p}%;background:var(--${up?"blue":"orange"})"></i><u style="left:${z}%"></u><span style="${up?`left:calc(${z+p}% + 8px)`:`left:calc(${z}% + 10px)`}">${Math.abs(v).toFixed(0)}% ${up?"lower":"higher"}</span></div></div>`}).join("");
+
+const LABEL={compact:"Small neural network",selected:"Mix chosen in advance",lstm:"LSTM network",neural_mean:"Average of four networks",recent:"Network, recent data",smooth:"Network, smoothed loss",ridge:"Ridge regression",stack:"Stacked models"};
+$("c-models").innerHTML=Object.entries(D.models).sort((a,b)=>a[1]-b[1]).map(([k,v],i)=>
+  `<div class="bar"><b>${LABEL[k]||k}</b><div class="track"><i style="left:0;width:${v/40*100}%;background:var(--${i?"grey":"blue"})"></i><span style="left:calc(${v/40*100}% + 8px)">${v.toFixed(1)}%</span></div></div>`).join("");
+
+const months=Object.keys(T.ror_cf.months),band=v=>v<10?"h0":v<20?"h1":v<30?"h2":v<50?"h3":v<100?"h4":"h5";
+$("t-heat").innerHTML="<thead><tr><th>Plant</th>"+months.map(x=>`<th>${MON[x.slice(5)-1]}<br>${x.slice(0,4)}</th>`).join("")+"</tr></thead><tbody>"+KEYS.map(k=>`<tr><th scope="row">${NAMES[k]}</th>${months.map(x=>{const v=T[k].months[x];return `<td class="${band(v)}">${v.toFixed(0)}</td>`}).join("")}</tr>`).join("")+"</tbody>";
+$("gain-text").innerHTML=`<b>The newer version cut error by only ${D.gain_pct.toFixed(1)}% on average.</b> It adds weather, storage and upstream data to an earlier version that used plant output alone, and averages several models. The project asks for more than 10%, with no plant getting worse.`;
+$("issued").textContent=day(D.issued);
+$("release").textContent=D.release;$("release").href="https://github.com/Aeternifrigus/hydro-forecast-pt/releases/tag/"+encodeURIComponent(D.release);
+draw();
+let width=innerWidth,timer;
+addEventListener("resize",()=>{clearTimeout(timer);timer=setTimeout(()=>{if(innerWidth!==width){width=innerWidth;draw()}},150)});
+})();
+</script>
+</body>
+</html>
