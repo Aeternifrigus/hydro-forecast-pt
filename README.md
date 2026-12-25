@@ -10,10 +10,8 @@ Scheduled runs include the comparison as `refit.zip` after the neural benchmark.
 
 ## Scheduled generation training
 
-The ML handoff excludes the Aeternus scraper. A separate contributor can
-merge it under `vendor/aeternus/scraper/` with `__init__.py` and `scraper.py`.
-Until then the Train workflow records a skip and the offline tests can run.
-Merging the scraper into `main` triggers the first live run.
+The Aeternus scraper is included in `vendor/aeternus/scraper/`. Changes there
+or under `src/` on `main` start a training run.
 
 Keep `.github/workflows` and `data/history` at the repository root. Enable Actions
 and allow the workflow to write releases and issues. Keep `main` as the default branch.
@@ -110,7 +108,8 @@ Local outputs go to `models/generation/`. Load trusted bundles with
 `retrain.py` additionally forecasts five rivers weekly and 2–3 hours ahead.
 It requires external gauge and weather APIs. The existing
 [report](monitoring/latest_report.md) describes that separate pipeline.
-The service below requires its weekly and hourly bundles.
+The service below requires its weekly and hourly bundles. It does not read the
+`generation.joblib` produced by scheduled training.
 
 ```bash
 python retrain.py
@@ -175,6 +174,11 @@ Licences and details are in [`data/history`](data/history/README.md). open-meteo
 | `src/hydro_forecast_pt/` | Data clients, models, tests by month, API |
 | `monitoring/` | Latest report, forecast log, alerts |
 | `data/history/` | Stored history |
+
+## Commit history
+
+The early history was reconstructed and its commit dates were assigned afterwards.
+Do not use them as evidence of when a forecast or result was produced.
 
 ## Licence
 

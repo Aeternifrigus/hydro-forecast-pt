@@ -565,7 +565,8 @@ class Scraper:
 
         if not output_path.endswith(".xlsx"):
             output_path += ".xlsx"
-        if not os.path.exists(os.path.dirname(output_path)):
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        folder = os.path.dirname(output_path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
         wb.save(output_path)
         return os.path.abspath(output_path)
