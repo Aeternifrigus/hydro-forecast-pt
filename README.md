@@ -1,5 +1,11 @@
 # hydro-forecast-pt
 
+The [project page](https://aeternifrigus.github.io/hydro-forecast-pt/) explains the
+forecasts and their test results. It lives in `docs/` and is served by GitHub Pages
+from the `main` branch. To refresh its numbers, download `generation.csv`,
+`paired_forecasts.csv`, `forecasts.csv` and `monthly_scores.csv` from a release and run
+`python tools/build_site.py <folder> <release tag>`.
+
 ## Latest training experiment /Swiss Hydro project
 
 The [direct multi-horizon experiment](experiments/direct_weekly/README.md)
