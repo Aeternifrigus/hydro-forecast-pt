@@ -2,7 +2,8 @@
 """
 Retraining: download, check, test month by month, retrain, version, deploy.
 
-GitHub runs this every two weeks (.github/workflows/train.yml).
+Run this by hand. The scheduled GitHub workflow runs train_generation.py instead,
+and its generation.joblib is not read by the API.
 
     python retrain.py              # one full run
     python retrain.py --rollback   # return to the previous version

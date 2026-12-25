@@ -1,7 +1,7 @@
 """
 ENTSO-E client backed by the Aeternus scraper.
 
-The scraper is used unmodified. It has no function for actual generation per
+The scraper is vendored in vendor/aeternus. It has no function for actual generation per
 production type, so this module calls that endpoint through the scraper's own
 ``_post`` method and adds chunking, retries, parsing and a per-week disk cache.
 
@@ -148,11 +148,13 @@ class EntsoeClient:
         end = monday + pd.DateOffset(days=MAX_DAYS_PER_REQUEST)
         path = self.cache_dir / f"{monday:%Y-%m-%d}.parquet"
         # Recent weeks are still being revised, so they are always fetched again.
-        settled = end < pd.Timestamp.now(tz=LOCAL_TZ) - pd.Timedelta(weeks=4)
-        if settled and path.exists():
+        settled_at = end + pd.Timedelta(weeks=4)
+        settled = settled_at < pd.Timestamp.now(tz=LOCAL_TZ)
+        # A file saved before the week settled may be incomplete, so it is not reused.
+        if settled and path.exists() and path.stat().st_mtime >= settled_at.timestamp():
             return pd.read_parquet(path)
         frame = parse_generation(self._request(monday.tz_convert("UTC"), end.tz_convert("UTC")))
-        if not frame.empty:
+        if settled and not frame.empty:
             frame.to_parquet(path)
         return frame
 
